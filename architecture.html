@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kubeflow Multi-vCluster Architecture</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; padding: 40px; min-height: 100vh; }
+    h1 { text-align: center; font-size: 1.8rem; margin-bottom: 8px; color: #f8fafc; }
+    .subtitle { text-align: center; color: #94a3b8; margin-bottom: 40px; font-size: 0.95rem; }
+
+    .arch-container { max-width: 1200px; margin: 0 auto; }
+
+    /* Top: Users & DNS */
+    .users-layer {
+      display: flex; justify-content: center; gap: 60px; margin-bottom: 20px;
+    }
+    .user-box {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .user-icon { font-size: 2.2rem; }
+    .user-label { font-size: 0.8rem; color: #94a3b8; }
+
+    .arrow-down {
+      display: flex; justify-content: center; margin: 8px 0;
+    }
+    .arrow-down span {
+      color: #64748b; font-size: 1.4rem; line-height: 1;
+    }
+    .arrow-label {
+      text-align: center; font-size: 0.75rem; color: #64748b; margin-bottom: 8px;
+    }
+
+    /* Host Cluster */
+    .host-cluster {
+      border: 2px solid #334155; border-radius: 16px; padding: 24px;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      position: relative;
+    }
+    .host-header {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
+    }
+    .host-badge {
+      background: #16a34a; color: white; padding: 4px 12px; border-radius: 20px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .host-title { font-size: 1.1rem; font-weight: 600; }
+    .host-version { color: #64748b; font-size: 0.8rem; }
+
+    /* Shared Services Row */
+    .shared-row {
+      display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .shared-svc {
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+      padding: 10px 16px; font-size: 0.8rem; display: flex; align-items: center; gap: 8px;
+    }
+    .shared-svc .icon { font-size: 1.1rem; }
+    .shared-svc .name { color: #cbd5e1; font-weight: 500; }
+    .shared-svc .detail { color: #64748b; font-size: 0.7rem; }
+
+    /* Nodes Row */
+    .nodes-row {
+      display: flex; gap: 12px; margin-bottom: 24px;
+    }
+    .node-box {
+      flex: 1; background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+      padding: 12px 16px; min-width: 0;
+    }
+    .node-box .node-header { font-size: 0.8rem; font-weight: 600; color: #f8fafc; margin-bottom: 4px; }
+    .node-box .node-spec { font-size: 0.7rem; color: #64748b; }
+    .node-box .node-role {
+      display: inline-block; font-size: 0.65rem; padding: 2px 8px;
+      border-radius: 10px; margin-top: 6px; font-weight: 500;
+    }
+    .role-cp { background: #7c3aed33; color: #a78bfa; border: 1px solid #7c3aed55; }
+    .role-worker { background: #0ea5e933; color: #67e8f9; border: 1px solid #0ea5e955; }
+    .role-gpu { background: #f59e0b33; color: #fbbf24; border: 1px solid #f59e0b55; }
+
+    /* vCluster Namespaces */
+    .vclusters-row {
+      display: flex; gap: 20px;
+    }
+    .vcluster-ns {
+      flex: 1; border: 2px dashed #475569; border-radius: 14px; padding: 16px;
+      position: relative; min-width: 0;
+    }
+    .ns-label {
+      position: absolute; top: -11px; left: 20px; background: #0f172a;
+      padding: 0 10px; font-size: 0.7rem; color: #94a3b8; font-style: italic;
+    }
+    .vcluster-box {
+      border-radius: 12px; padding: 16px; margin-top: 4px;
+    }
+    .vc-v19 {
+      background: linear-gradient(135deg, #1e3a5f 0%, #172554 100%);
+      border: 1px solid #1d4ed8;
+    }
+    .vc-v111 {
+      background: linear-gradient(135deg, #3b1f5e 0%, #2e1065 100%);
+      border: 1px solid #7c3aed;
+    }
+    .vc-header {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+    }
+    .vc-name { font-size: 1rem; font-weight: 700; }
+    .vc-badge {
+      padding: 3px 10px; border-radius: 16px; font-size: 0.65rem; font-weight: 600;
+    }
+    .badge-prod { background: #16a34a33; color: #4ade80; border: 1px solid #16a34a55; }
+    .badge-staging { background: #7c3aed33; color: #a78bfa; border: 1px solid #7c3aed55; }
+
+    .vc-meta { font-size: 0.7rem; color: #94a3b8; margin-bottom: 14px; }
+
+    /* Components inside vcluster */
+    .vc-section { margin-bottom: 12px; }
+    .vc-section-title {
+      font-size: 0.7rem; color: #64748b; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 6px; font-weight: 600;
+    }
+    .vc-components {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .vc-comp {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; padding: 5px 10px; font-size: 0.72rem; color: #cbd5e1;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .vc-comp .dot {
+      width: 7px; height: 7px; border-radius: 50%; display: inline-block;
+    }
+    .dot-green { background: #22c55e; }
+    .dot-blue { background: #3b82f6; }
+    .dot-purple { background: #a855f7; }
+    .dot-orange { background: #f59e0b; }
+    .dot-cyan { background: #06b6d4; }
+    .dot-pink { background: #ec4899; }
+
+    /* Isolation callouts */
+    .isolation-row {
+      display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap;
+    }
+    .iso-badge {
+      background: rgba(255,255,255,0.04); border: 1px solid #334155;
+      border-radius: 10px; padding: 8px 14px; font-size: 0.75rem;
+      display: flex; align-items: center; gap: 6px; color: #94a3b8;
+    }
+    .iso-badge .check { color: #22c55e; font-weight: bold; }
+
+    /* Connections */
+    .conn-row {
+      display: flex; justify-content: center; gap: 40px; margin: 16px 0;
+    }
+    .conn-line {
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .conn-line .pipe { width: 2px; height: 20px; background: #475569; }
+    .conn-line .label { font-size: 0.65rem; color: #64748b; margin: 4px 0; }
+
+    /* Legend */
+    .legend {
+      margin-top: 30px; display: flex; gap: 20px; justify-content: center; flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="arch-container">
+    <h1>🏗️ Multi-Version Kubeflow on vCluster</h1>
+    <p class="subtitle">Two isolated Kubeflow environments on a shared RKE2 cluster</p>
+
+    <!-- Users -->
+    <div class="users-layer">
+      <div class="user-box">
+        <span class="user-icon">👩‍🔬</span>
+        <span class="user-label">ML Engineer (Production)</span>
+      </div>
+      <div class="user-box">
+        <span class="user-icon">👨‍💻</span>
+        <span class="user-label">Platform Team (Staging)</span>
+      </div>
+      <div class="user-box">
+        <span class="user-icon">🤖</span>
+        <span class="user-label">CI/CD Pipelines</span>
+      </div>
+    </div>
+
+    <div class="arrow-down"><span>▼ ▼ ▼</span></div>
+    <div class="arrow-label">HTTPS / kubectl / KFP SDK</div>
+
+    <!-- Host Cluster -->
+    <div class="host-cluster">
+      <div class="host-header">
+        <span class="host-badge">HOST CLUSTER</span>
+        <span class="host-title">RKE2</span>
+        <span class="host-version">v1.34.x · CIS Hardened · Canal CNI</span>
+      </div>
+
+      <!-- Shared Services -->
+      <div class="shared-row">
+        <div class="shared-svc">
+          <span class="icon">💾</span>
+          <div>
+            <div class="name">Longhorn</div>
+            <div class="detail">Replicated Storage</div>
+          </div>
+        </div>
+        <div class="shared-svc">
+          <span class="icon">🖥️</span>
+          <div>
+            <div class="name">Rancher UI</div>
+            <div class="detail">Cluster Management</div>
+          </div>
+        </div>
+        <div class="shared-svc">
+          <span class="icon">📊</span>
+          <div>
+            <div class="name">Monitoring</div>
+            <div class="detail">Prometheus + Grafana</div>
+          </div>
+        </div>
+        <div class="shared-svc">
+          <span class="icon">🔀</span>
+          <div>
+            <div class="name">Ingress / LB</div>
+            <div class="detail">Per-vCluster routing</div>
+          </div>
+        </div>
+        <div class="shared-svc">
+          <span class="icon">🎮</span>
+          <div>
+            <div class="name">NVIDIA Device Plugin</div>
+            <div class="detail">GPU Sharing</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nodes -->
+      <div class="nodes-row">
+        <div class="node-box">
+          <div class="node-header">Server 1</div>
+          <div class="node-spec">32 GB RAM · 16 CPU</div>
+          <span class="node-role role-cp">control-plane</span>
+          <span class="node-role role-worker">worker</span>
+        </div>
+        <div class="node-box">
+          <div class="node-header">Server 2</div>
+          <div class="node-spec">64 GB RAM · 32 CPU</div>
+          <span class="node-role role-worker">worker</span>
+          <span class="node-role role-gpu">GPU</span>
+        </div>
+        <div class="node-box">
+          <div class="node-header">Server 3</div>
+          <div class="node-spec">64 GB RAM · 32 CPU</div>
+          <span class="node-role role-worker">worker</span>
+          <span class="node-role role-gpu">GPU</span>
+        </div>
+      </div>
+
+      <!-- Connection lines -->
+      <div class="conn-row">
+        <div class="conn-line">
+          <div class="pipe"></div>
+          <div class="label">PSA: privileged</div>
+          <div class="pipe"></div>
+        </div>
+        <div class="conn-line">
+          <div class="pipe"></div>
+          <div class="label">PSA: privileged</div>
+          <div class="pipe"></div>
+        </div>
+      </div>
+
+      <!-- vClusters -->
+      <div class="vclusters-row">
+        <!-- vCluster 1: Kubeflow 1.9 -->
+        <div class="vcluster-ns">
+          <span class="ns-label">namespace: vcluster-kf-v1-9</span>
+          <div class="vcluster-box vc-v19">
+            <div class="vc-header">
+              <span class="vc-name">vCluster "kf-v1-9"</span>
+              <span class="vc-badge badge-prod">PRODUCTION</span>
+            </div>
+            <div class="vc-meta">Kubeflow v1.9.1 · Own API Server · Own etcd</div>
+
+            <div class="vc-section">
+              <div class="vc-section-title">Infrastructure</div>
+              <div class="vc-components">
+                <div class="vc-comp"><span class="dot dot-green"></span>cert-manager</div>
+                <div class="vc-comp"><span class="dot dot-green"></span>Istio 1.22</div>
+                <div class="vc-comp"><span class="dot dot-blue"></span>Dex (OIDC)</div>
+                <div class="vc-comp"><span class="dot dot-blue"></span>oauth2-proxy</div>
+              </div>
+            </div>
+
+            <div class="vc-section">
+              <div class="vc-section-title">Kubeflow Apps</div>
+              <div class="vc-components">
+                <div class="vc-comp"><span class="dot dot-cyan"></span>Central Dashboard</div>
+                <div class="vc-comp"><span class="dot dot-cyan"></span>Pipelines (Argo)</div>
+                <div class="vc-comp"><span class="dot dot-cyan"></span>Jupyter Notebooks</div>
+                <div class="vc-comp"><span class="dot dot-cyan"></span>Profiles + KFAM</div>
+                <div class="vc-comp"><span class="dot dot-cyan"></span>Volumes Web App</div>
+              </div>
+            </div>
+
+            <div class="vc-section">
+              <div class="vc-section-title">Data</div>
+              <div class="vc-components">
+                <div class="vc-comp"><span class="dot dot-orange"></span>MySQL</div>
+                <div class="vc-comp"><span class="dot dot-orange"></span>MinIO</div>
+                <div class="vc-comp"><span class="dot dot-orange"></span>ML Metadata</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- vCluster 2: Kubeflow 1.11 -->
+        <div class="vcluster-ns">
+          <span class="ns-label">namespace: vcluster-kf-v1-11</span>
+          <div class="vcluster-box vc-v111">
+            <div class="vc-header">
+              <span class="vc-name">vCluster "kf-v1-11"</span>
+              <span class="vc-badge badge-staging">STAGING</span>
+            </div>
+            <div class="vc-meta">Kubeflow v1.11 · Own API Server · Own etcd</div>
+
+            <div class="vc-section">
+              <div class="vc-section-title">Infrastructure</div>
+              <div class="vc-components">
+                <div class="vc-comp"><span class="dot dot-green"></span>cert-manager</div>
+                <div class="vc-comp"><span class="dot dot-green"></span>Istio 1.22</div>
+                <div class="vc-comp"><span class="dot dot-blue"></span>Dex (OIDC)</div>
+                <div class="vc-comp"><span class="dot dot-blue"></span>oauth2-proxy</div>
+              </div>
+            </div>
+
+            <div class="vc-section">
+              <div class="vc-section-title">Kubeflow Apps (Full)</div>
+              <div class="vc-components">
+                <div class="vc-comp"><span class="dot dot-purple"></span>Central Dashboard</div>
+                <div class="vc-comp"><span class="dot dot-purple"></span>Pipelines v2</div>
+                <div class="vc-comp"><span class="dot dot-purple"></span>Jupyter Notebooks</div>
+                <div class="vc-comp"><span class="dot dot-purple"></span>Profiles + KFAM</div>
+                <div class="vc-comp"><span class="dot dot-purple"></span>Volumes Web App</div>
+                <div class="vc-comp"><span class="dot dot-pink"></span>KServe</div>
+                <div class="vc-comp"><span class="dot dot-pink"></span>Katib</div>
+                <div class="vc-comp"><span class="dot dot-pink"></span>Training Operator</div>
+                <div class="vc-comp"><span class="dot dot-pink"></span>Model Registry</div>
+              </div>
+            </div>
+
+            <div class="vc-section">
+              <div class="vc-section-title">Data</div>
+              <div class="vc-components">
+                <div class="vc-comp"><span class="dot dot-orange"></span>MySQL</div>
+                <div class="vc-comp"><span class="dot dot-orange"></span>MinIO</div>
+                <div class="vc-comp"><span class="dot dot-orange"></span>ML Metadata</div>
+                <div class="vc-comp"><span class="dot dot-orange"></span>KNative Serving</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Isolation Badges -->
+      <div class="isolation-row">
+        <div class="iso-badge"><span class="check">✓</span> Separate API Servers</div>
+        <div class="iso-badge"><span class="check">✓</span> Independent CRDs</div>
+        <div class="iso-badge"><span class="check">✓</span> Isolated RBAC</div>
+        <div class="iso-badge"><span class="check">✓</span> Own Istio Mesh</div>
+        <div class="iso-badge"><span class="check">✓</span> Separate PVCs</div>
+        <div class="iso-badge"><span class="check">✓</span> Independent Upgrades</div>
+        <div class="iso-badge"><span class="check">✓</span> Shared GPU Pool</div>
+        <div class="iso-badge"><span class="check">✓</span> Shared Storage Backend</div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-item"><span class="dot dot-green" style="width:10px;height:10px;border-radius:50%;display:inline-block;"></span> Infrastructure</div>
+      <div class="legend-item"><span class="dot dot-blue" style="width:10px;height:10px;border-radius:50%;display:inline-block;"></span> Auth</div>
+      <div class="legend-item"><span class="dot dot-cyan" style="width:10px;height:10px;border-radius:50%;display:inline-block;"></span> KF v1.9 Apps</div>
+      <div class="legend-item"><span class="dot dot-purple" style="width:10px;height:10px;border-radius:50%;display:inline-block;"></span> KF v1.11 Apps</div>
+      <div class="legend-item"><span class="dot dot-pink" style="width:10px;height:10px;border-radius:50%;display:inline-block;"></span> KF v1.11 Extras</div>
+      <div class="legend-item"><span class="dot dot-orange" style="width:10px;height:10px;border-radius:50%;display:inline-block;"></span> Data Stores</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# /etc/rancher/rke2/config.yaml
+# RKE2 server configuration for single-node Kubeflow setup
+
+# Write kubeconfig with broader permissions for tooling
+write-kubeconfig-mode: "0644"
+
+# Disable default ingress-nginx to avoid conflicts with Istio
+disable:
+  - rke2-ingress-nginx
+
+# Tune for single-node: allow control-plane to schedule workloads
+tls-san:
+  - "127.0.0.1"
+  - "localhost"
+
+# Increase default pod limit for Kubeflow's many components
+kubelet-arg:
+  - "max-pods=200"
+  - "eviction-hard=memory.available<500Mi,nodefs.available<5%"

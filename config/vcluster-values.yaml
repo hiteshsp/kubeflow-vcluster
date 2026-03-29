@@ -1,0 +1,50 @@
+# vcluster Helm values — tuned for RKE2 host + Kubeflow workloads
+
+controlPlane:
+  distro:
+    k8s:
+      enabled: true
+
+  statefulSet:
+    resources:
+      limits:
+        cpu: "2"
+        memory: "2Gi"
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+
+    security:
+      podSecurityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containerSecurityContext:
+        runAsUser: 1000
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+
+sync:
+  toHost:
+    persistentVolumes:
+      enabled: true
+    ingresses:
+      enabled: true
+  fromHost:
+    nodes:
+      enabled: true
+      selector:
+        all: true
+    csiDrivers:
+      enabled: true
+    csiNodes:
+      enabled: true
+    csiStorageCapacities:
+      enabled: true
+    storageClasses:
+      enabled: true
+
+exportKubeConfig:
+  context: "kf-minimal"

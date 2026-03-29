@@ -1,0 +1,17 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Kubeflow manifests (cloned at install time)
+/tmp/kubeflow-manifests/
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
